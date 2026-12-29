@@ -25,11 +25,58 @@
   no_log: true
   diff: false
 
+# Netdata's scripts.d plugin refuses to run check scripts unless both the
+# script and its folder are owned by root and not writable by anyone else.
+# (copy doesn't change the owner of a folder that already exists, hence this.)
+- name: Ensure Netdata checks folder is owned by root
+  ansible.builtin.file:
+    path: "{{ compose_remote_dir }}/netdata/checks"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: netdata_checks_dir
+
+- name: Copy Netdata custom alerts and checks
+  ansible.builtin.copy:
+    src: "{{ compose_local_dir }}/netdata/{{ item.dir }}/"
+    dest: "{{ compose_remote_dir }}/netdata/{{ item.dir }}/"
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+    directory_mode: "0755"
+  loop:
+    - { dir: health.d, owner: "{{ ansible_user }}", mode: "0644" }
+    - { dir: scripts.d, owner: "{{ ansible_user }}", mode: "0644" }
+    - { dir: checks, owner: root, mode: "0755" }
+  register: netdata_config
+
+# Homepage watches these files and picks up changes without a restart.
+- name: Copy Homepage dashboard config
+  ansible.builtin.copy:
+    src: "{{ compose_local_dir }}/homepage/"
+    dest: "{{ compose_remote_dir }}/homepage/"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+    directory_mode: "0755"
+
 - name: Bring the stack up (docker compose up -d, idempotent)
   community.docker.docker_compose_v2:
     project_src: "{{ compose_remote_dir }}"
     state: present
+    pull: "{{ compose_pull }}"
   register: compose_result
+
+# Compose only recreates a container when its definition changes, not when a
+# mounted file does, so restart Netdata to load changed alerts and checks.
+- name: Restart Netdata if its alerts or checks changed
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_remote_dir }}"
+    services:
+      - netdata
+    state: restarted
+  when: netdata_config.changed or netdata_checks_dir.changed
 
 - name: Show what changed
   ansible.builtin.debug:

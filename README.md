@@ -1,12 +1,12 @@
 # home_lab
 
-Pi-hole + Samba + Netdata running in Docker on a Raspberry Pi 4 (`pegasus.local`), provisioned via Ansible.
+Pi-hole + Samba + Netdata + Speedtest Tracker + Homepage running in Docker on a Raspberry Pi 4 (`pegasus.local`), provisioned via Ansible.
 
 ## Architecture
 
 - 1 Raspberry Pi 4 (8GB), hostname `pegasus.local`.
 - Storage at `/mnt/storage`, mounted by **LABEL** (`storage`), not by device path — lets you swap the physical media (pendrive today, SSD via Argon ONE M.2 later) without changing any config.
-- 3 Docker containers: `pihole`, `samba` (`ghcr.io/servercontainers/samba`), `netdata`.
+- 5 Docker containers: `pihole`, `samba` (`ghcr.io/servercontainers/samba`), `netdata`, `speedtest-tracker`, `homepage`.
 
 ## Prerequisites
 
@@ -64,12 +64,13 @@ When migrating to the SSD (Argon ONE M.2) later: format the new disk with the **
 
 ```bash
 cp docker/.env.example docker/.env
-# edit docker/.env with real passwords
+# edit docker/.env with real passwords and a generated SPEEDTEST_APP_KEY
 
 make install-collections
 make ping        # confirms SSH/auth/Python before touching any config
 make check        # dry-run (--check --diff)
 make deploy        # runs for real
+make update        # same, and also updates the images to their newest versions
 ```
 ## Wi-Fi
 
@@ -93,11 +94,19 @@ Wi-Fi is set up when you flash the Pi (Raspberry Pi Imager, see below), not by A
 
 ## Manual post-deploy steps (out of Ansible's scope)
 
-**Pi-hole**: log in at `http://pegasus.local/admin` (password = `PIHOLE_ADMIN_PASSWORD`) to review blocklists and the whitelist.
+**Homepage (dashboard)**: `http://pegasus.local` links to every service and shows their live status. Its config is in `docker/homepage/` (`services.yaml` for the cards, `settings.yaml` for the look). For the Speedtest Tracker widget, create an API token in Speedtest Tracker (API Tokens, with the read ability), put it in `docker/.env` as `SPEEDTEST_API_TOKEN` and redeploy.
 
-**Samba — how to access the `data` share**:
-- Windows: `\\pegasus.local\data` in File Explorer (use the IP directly if `.local` doesn't resolve — Windows sometimes needs Bonjour installed)
-- Linux: `smb://pegasus.local/data` in your file manager, or `mount -t cifs //pegasus.local/data <mountpoint> -o username=<SAMBA_USER>`
+**Pi-hole**: log in at `http://pegasus.local:8081/admin` (password = `PIHOLE_ADMIN_PASSWORD`) to review blocklists and the whitelist.
+
+**Samba — how to access the `mystorage` share**:
+- Windows: `\\pegasus.local\mystorage` in File Explorer (use the IP directly if `.local` doesn't resolve — Windows sometimes needs Bonjour installed)
+- Linux: `smb://pegasus.local/mystorage` in your file manager, or `mount -t cifs //pegasus.local/mystorage <mountpoint> -o username=<SAMBA_USER>`
 - Authenticate with `SAMBA_USER`/`SAMBA_PASSWORD` — this is an SMB-protocol auth account, independent of the system's Linux users.
 
-**Netdata**: `http://pegasus.local:19999`.
+**Netdata**: `http://pegasus.local:19999`. Alerts go to Netdata Cloud (the phone app). Custom alerts live in `docker/netdata/` and are deployed by Ansible; don't edit them inside the container, the next deploy replaces them:
+- `health.d/rpi-temp.conf`: CPU temperature, warning above 70 °C, critical above 80 °C.
+- `scripts.d/nagios.conf` + `checks/check_storage.sh`: critical when `/mnt/storage` isn't mounted, its USB device is gone, or it went read-only. After this alert, reboot the Pi: the disk comes back, but the containers stay attached to the dead mount until they restart.
+
+**Logs**: Raspberry Pi OS keeps logs in RAM only, so a reboot wipes them. The `journald` Ansible role keeps them on the SD card instead (`/var/log/journal`, capped at `journald_max_use`, 200M), not on the USB disk, so a USB dropout is still logged. Netdata's Logs tab shows the whole system log.
+
+**Speedtest Tracker**: `http://pegasus.local:8080`, log in with `SPEEDTEST_ADMIN_EMAIL`/`SPEEDTEST_ADMIN_PASSWORD` if you set them in `.env` before the first start, otherwise `admin@example.com` / `password` (change it under Profile, top right). Tests run 3x a day, at 09:17, 15:17 and 21:17 local time (`SPEEDTEST_SCHEDULE` in `docker/docker-compose.yml`, written in UTC). Results are measured from the Pi, so on Wi-Fi they are capped by the Wi-Fi link.

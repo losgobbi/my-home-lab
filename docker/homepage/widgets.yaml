@@ -1,0 +1,18 @@
+# Top bar widgets: https://gethomepage.dev/widgets/
+- resources:
+    label: pegasus
+    cputemp: true
+    tempmax: 85
+    units: metric
+    uptime: true
+- resources:
+    label: Storage
+    disk:
+      - /
+      - /mnt/storage
+- datetime:
+    text_size: md
+    format:
+      dateStyle: medium
+      timeStyle: short
+      hour12: false

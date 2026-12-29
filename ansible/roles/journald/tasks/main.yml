@@ -1,0 +1,34 @@
+---
+# Raspberry Pi OS keeps the journal in RAM only
+# (/usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf), so every
+# reboot or power cut wipes the logs that would explain it. This drop-in sorts
+# after that file and overrides it, with a size cap to limit SD card wear.
+- name: Ensure journald drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Keep the journal on disk, capped at {{ journald_max_use }}
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/50-persistent-storage.conf
+    content: |
+      # Managed by Ansible (roles/journald)
+      [Journal]
+      Storage=persistent
+      SystemMaxUse={{ journald_max_use }}
+    mode: "0644"
+  notify: Restart journald and flush to disk
+
+- name: Ensure /var/log/journal exists
+  ansible.builtin.file:
+    path: /var/log/journal
+    state: directory
+    owner: root
+    group: systemd-journal
+    mode: "2755"
+
+# Run the handler now, so the journal is already on disk when the deploy role
+# starts Netdata with /var/log/journal mounted.
+- name: Apply journald changes before deploying
+  ansible.builtin.meta: flush_handlers

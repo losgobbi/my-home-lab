@@ -7,4 +7,5 @@
     - docker
     - argon
     - storage
+    - journald
     - deploy

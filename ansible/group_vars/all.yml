@@ -5,6 +5,13 @@ storage_subdirs:
   - pihole/etc-pihole
   - pihole/etc-dnsmasq.d
   - samba/data
+  - speedtest-tracker
+
+journald_max_use: 200M
+
+# Image pulls on deploy: "policy" only downloads missing images (Compose's
+# default); "always" fetches the newest of each tag (what `make update` sets).
+compose_pull: policy
 
 compose_remote_dir: /home/gobbi/docker/homelab
 compose_local_dir: "{{ playbook_dir }}/../docker"

@@ -1,0 +1,6 @@
+---
+# --flush moves the logs collected in RAM (/run/log/journal) to
+# /var/log/journal, so nothing since the last boot is lost by the switch.
+- name: Restart journald and flush to disk
+  ansible.builtin.shell: systemctl restart systemd-journald && journalctl --flush
+  changed_when: true

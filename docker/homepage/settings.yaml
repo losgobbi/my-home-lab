@@ -1,0 +1,13 @@
+# Homepage settings: https://gethomepage.dev/configs/settings/
+title: pegasus
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+# Each group is a vertical column of cards; groups sit side by side.
+layout:
+  Services:
+    style: column
+  System:
+    style: column

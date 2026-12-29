@@ -1,0 +1,67 @@
+# Service cards: https://gethomepage.dev/configs/services/
+# `server`/`container` show each container's up/down status (see docker.yaml).
+# Widget URLs use the Compose service names: containers reach each other over
+# the Compose network, so no host ports are needed for them.
+- Services:
+    - Pi-hole:
+        icon: pi-hole.png
+        href: http://pegasus.local:8081/admin
+        description: DNS and ad blocking
+        server: pegasus
+        container: homelab-pihole-1
+        widget:
+          type: pihole
+          url: http://pihole
+          version: 6
+          key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
+
+    - Netdata:
+        icon: netdata.png
+        href: http://pegasus.local:19999
+        description: Monitoring and alerts
+        server: pegasus
+        container: homelab-netdata-1
+        widget:
+          type: netdata
+          url: http://netdata:19999
+
+    - Speedtest Tracker:
+        icon: speedtest-tracker.png
+        href: http://pegasus.local:8080
+        description: Internet speed, 3x a day
+        server: pegasus
+        container: homelab-speedtest-tracker-1
+        widget:
+          type: speedtest
+          url: http://speedtest-tracker
+          version: 2
+          key: "{{HOMEPAGE_VAR_SPEEDTEST_KEY}}"
+          bitratePrecision: 1
+
+    - Samba:
+        icon: mdi-folder-network
+        description: File share \\pegasus.local\mystorage
+        server: pegasus
+        container: homelab-samba-1
+
+- System:
+    - pegasus:
+        icon: raspberry-pi.png
+        href: http://pegasus.local:19999
+        description: Raspberry Pi 4
+        widget:
+          # OS and kernel, read live from Netdata (it detects them from the
+          # host's /etc/os-release and kernel), so they stay right after upgrades.
+          type: customapi
+          url: http://netdata:19999/api/v1/info
+          refreshInterval: 3600000 # 1h, these rarely change
+          display: list
+          mappings:
+            - field: os_name
+              label: OS
+            - field: os_version
+              label: Version
+            - field: kernel_version
+              label: Kernel
+            - field: architecture
+              label: Architecture
